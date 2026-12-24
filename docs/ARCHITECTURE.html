@@ -1,0 +1,2070 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<title>cadence-ledger · architecture atlas</title>
+<style>
+  :root {
+    --bg: #111111;
+    --bg-deep: #0c0c0c;
+    --surface: #141414;
+    --surface-2: #181818;
+    --surface-3: #1d1d1d;
+    --fg: #ededeb;
+    --muted: #a0a0a0;
+    --dim: #6a6a6a;
+    --dim-ink: #8a8a86;
+    --hair: #262626;
+    --hair-strong: #343434;
+    --key: #d0d0ce;
+    --blue: #9db4e8;
+    --green: #99ffe4;
+    --orange: #ffc799;
+    --red: #ff8080;
+    --dim-orange: #8a6a4c;
+    --pulse: #f5f2ec;
+    --sans: "Cantarell", "Adwaita Sans", "DejaVu Sans", sans-serif;
+    --mono: "Cascadia Code", "Cascadia Mono", "Hack", "DejaVu Sans Mono", monospace;
+    --radius: 14px;
+    --node-radius: 10px;
+  }
+
+  * { box-sizing: border-box; }
+
+  html {
+    background: var(--bg-deep);
+    color: var(--fg);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    min-width: 320px;
+    background: var(--bg-deep);
+    color: var(--fg);
+    font-family: var(--sans);
+    font-size: 15px;
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    text-rendering: optimizeLegibility;
+  }
+
+  ::selection {
+    background: rgba(157, 180, 232, 0.32);
+    color: var(--fg);
+  }
+
+  ::-webkit-scrollbar { width: 10px; height: 10px; }
+  ::-webkit-scrollbar-track { background: var(--bg-deep); }
+  ::-webkit-scrollbar-thumb {
+    background: #2d2d2d;
+    border: 2px solid var(--bg-deep);
+    border-radius: 999px;
+  }
+  ::-webkit-scrollbar-thumb:hover { background: #444444; }
+
+  button, a { font: inherit; }
+
+  button {
+    color: inherit;
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--blue);
+    outline-offset: 2px;
+  }
+
+  .skip-link {
+    position: fixed;
+    top: 8px;
+    left: 12px;
+    z-index: 100;
+    padding: 8px 12px;
+    border-radius: 8px;
+    background: var(--blue);
+    color: #0c111a;
+    font-weight: 700;
+    text-decoration: none;
+    transform: translateY(-160%);
+  }
+  .skip-link:focus { transform: translateY(0); }
+
+  .topbar {
+    position: sticky;
+    top: 0;
+    z-index: 50;
+    background: rgba(11, 11, 11, 0.96);
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .topbar-inner {
+    max-width: 1540px;
+    min-height: 62px;
+    margin: 0 auto;
+    padding: 10px 32px;
+    display: flex;
+    align-items: center;
+    gap: 20px;
+  }
+
+  .brand {
+    display: inline-flex;
+    align-items: center;
+    gap: 10px;
+    color: var(--fg);
+    text-decoration: none;
+    font-family: var(--mono);
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: -0.01em;
+    white-space: nowrap;
+  }
+
+  .brand-mark {
+    width: 24px;
+    height: 24px;
+    flex: none;
+  }
+
+  .flow-controls {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+    padding: 3px;
+    border: 1px solid var(--hair);
+    border-radius: 10px;
+    background: var(--surface);
+  }
+
+  .flow-btn {
+    appearance: none;
+    border: 0;
+    border-radius: 7px;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 10px;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    white-space: nowrap;
+    transition: background 160ms ease, color 160ms ease;
+  }
+
+  .flow-btn:hover { color: var(--fg); background: #1c1c1c; }
+  .flow-btn[aria-pressed="true"] {
+    background: #232323;
+    color: var(--fg);
+  }
+
+  .flow-dot {
+    width: 7px;
+    height: 7px;
+    border-radius: 50%;
+    background: var(--dim);
+    flex: none;
+  }
+  .flow-dot[data-kind="read"] { background: var(--green); }
+  .flow-dot[data-kind="write"] { background: var(--orange); }
+  .flow-dot[data-kind="signal"] { background: var(--blue); }
+  .flow-dot[data-kind="route"] { background: #98a2b3; }
+  .flow-dot[data-kind="all"] {
+    background: conic-gradient(var(--blue), var(--green), var(--orange), var(--blue));
+  }
+
+  .ghost-btn {
+    appearance: none;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: transparent;
+    color: var(--muted);
+    padding: 6px 10px;
+    font-family: var(--mono);
+    font-size: 11px;
+    cursor: pointer;
+    white-space: nowrap;
+  }
+  .ghost-btn:hover { color: var(--fg); border-color: var(--hair-strong); }
+  .ghost-btn[hidden] { display: none; }
+
+  main {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 34px 32px 64px;
+  }
+
+  .hero {
+    display: grid;
+    grid-template-columns: minmax(0, 1.35fr) minmax(300px, 0.65fr);
+    gap: 48px;
+    align-items: end;
+    padding: 10px 0 32px;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  h1 {
+    margin: 0;
+    max-width: 12ch;
+    font-family: var(--sans);
+    font-size: clamp(2.7rem, 5.2vw, 4.6rem);
+    line-height: 0.95;
+    letter-spacing: -0.038em;
+    font-weight: 700;
+    text-wrap: balance;
+  }
+
+  h1 span {
+    display: block;
+    margin-top: 8px;
+    color: var(--muted);
+    font-weight: 500;
+    font-size: clamp(1.5rem, 2.8vw, 2.4rem);
+    line-height: 1.05;
+    letter-spacing: -0.025em;
+  }
+
+  .hero-copy p {
+    max-width: 66ch;
+    margin: 20px 0 0;
+    color: #b9b9b4;
+    font-size: 16px;
+    line-height: 1.62;
+  }
+
+  .spec-sheet {
+    margin: 0;
+    padding: 4px 0;
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .spec-sheet > div {
+    display: grid;
+    grid-template-columns: 92px 1fr;
+    gap: 14px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--hair);
+    align-items: baseline;
+  }
+  .spec-sheet > div:last-child { border-bottom: 0; }
+
+  .spec-sheet dt {
+    margin: 0;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .spec-sheet dd {
+    margin: 0;
+    color: var(--fg);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.45;
+  }
+
+  .layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 300px;
+    gap: 24px;
+    align-items: start;
+    padding-top: 26px;
+  }
+
+  .diagram-col { min-width: 0; }
+
+  .map-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px 20px;
+    margin-bottom: 12px;
+  }
+
+  .map-caption {
+    margin: 0;
+    max-width: 66ch;
+    color: var(--muted);
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+  .map-caption strong { color: var(--fg); font-weight: 600; }
+
+  .legend {
+    list-style: none;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 14px;
+    margin: 0;
+    padding: 0;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+  }
+
+  .legend li { display: inline-flex; align-items: center; gap: 7px; }
+
+  .line-sample {
+    width: 26px;
+    height: 0;
+    border-top: 1.5px solid #8a93a3;
+    display: inline-block;
+    position: relative;
+  }
+  .line-sample::after {
+    content: "";
+    position: absolute;
+    right: -1px;
+    top: -3px;
+    width: 5px;
+    height: 5px;
+    border-top: 1.5px solid currentColor;
+    border-right: 1.5px solid currentColor;
+    transform: rotate(45deg);
+  }
+  .line-sample.read { border-color: var(--green); color: var(--green); }
+  .line-sample.write { border-color: var(--orange); color: var(--orange); }
+  .line-sample.signal { border-color: var(--blue); color: var(--blue); border-top-style: dashed; }
+  .line-sample.route { border-color: #98a2b3; color: #98a2b3; }
+
+  .edge { opacity: 0.72; transition: opacity 180ms ease, stroke-width 180ms ease; }
+  .edge.is-dimmed { opacity: 0.065; }
+  .edge.is-hot { opacity: 1; }
+
+  .map-shell {
+    position: relative;
+    border: 1px solid var(--hair);
+    border-radius: 16px;
+    padding: 14px;
+    background-color: #0e0e0e;
+    background-image:
+      linear-gradient(rgba(255, 255, 255, 0.018) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(255, 255, 255, 0.018) 1px, transparent 1px);
+    background-size: 28px 28px;
+    background-position: -1px -1px;
+  }
+
+  .edge-layer {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    z-index: 5;
+    pointer-events: none;
+    overflow: visible;
+  }
+
+  .theme-ribbon {
+    position: relative;
+    z-index: 2;
+    width: 100%;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px 14px;
+    margin: 0 0 14px;
+    padding: 9px 12px;
+    border: 1px solid var(--hair);
+    border-radius: 11px;
+    background: #121212;
+    text-align: left;
+    cursor: pointer;
+    transition: border-color 160ms ease, background 160ms ease;
+  }
+  .theme-ribbon:hover { border-color: var(--hair-strong); background: #151515; }
+  .theme-ribbon.is-selected { border-color: var(--blue); }
+
+  .theme-ribbon code {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--fg);
+  }
+
+  .theme-ribbon .ribbon-label {
+    color: var(--muted);
+    font-size: 12px;
+    line-height: 1.35;
+  }
+
+  .swatches {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    margin-left: auto;
+  }
+
+  .swatch {
+    width: 13px;
+    height: 13px;
+    border-radius: 3px;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    display: inline-block;
+  }
+
+  .ribbon-note {
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    white-space: nowrap;
+  }
+
+  .map-grid {
+    position: relative;
+    z-index: 2;
+    display: grid;
+    grid-template-columns: minmax(240px, 0.95fr) minmax(220px, 0.72fr) minmax(370px, 1.33fr);
+    gap: 16px;
+    align-items: start;
+  }
+
+  .lane {
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 12px;
+    border: 1px solid var(--hair);
+    border-radius: 13px;
+    background: rgba(17, 17, 17, 0.88);
+  }
+
+  .lane--cadence { border-color: #262b32; }
+  .lane--state { border-color: #2a2930; }
+  .lane--ledger { border-color: #242e2b; }
+
+  .lane-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 10px;
+    padding-bottom: 9px;
+    border-bottom: 1px solid var(--hair);
+  }
+
+  .lane-head h2 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 15px;
+    letter-spacing: 0.02em;
+    color: var(--fg);
+    white-space: nowrap;
+  }
+
+  .lane-head p {
+    margin: 0;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 12px;
+    text-align: right;
+  }
+
+  .lane-hint {
+    margin: -2px 0 1px;
+    color: var(--dim-ink);
+    font-size: 12px;
+    line-height: 1.42;
+  }
+
+  .pair-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 9px;
+  }
+  .pair-grid .node {
+    padding: 7px 6px;
+  }
+  .pair-grid .node-name {
+    font-size: 11px;
+    letter-spacing: -0.025em;
+  }
+  .pair-grid .node-role {
+    font-size: 11px;
+  }
+  .triple-grid {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .triple-grid .node-name {
+    font-size: 11px;
+    letter-spacing: -0.025em;
+  }
+  .triple-grid .node-role {
+    font-size: 11px;
+  }
+  .support-grid .node-name {
+    font-size: 11px;
+    letter-spacing: -0.025em;
+  }
+  .controllers-grid .node-name {
+    font-size: 11px;
+    letter-spacing: -0.03em;
+  }
+  .controllers-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .controllers-grid .node:last-child {
+    grid-column: 1 / -1;
+  }
+  .pages-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .support-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .stack-grid {
+    display: flex;
+    flex-direction: column;
+    gap: 7px;
+  }
+
+  .node {
+    appearance: none;
+    width: 100%;
+    min-width: 0;
+    border: 1px solid var(--hair);
+    border-radius: var(--node-radius);
+    background: var(--surface);
+    color: var(--fg);
+    padding: 8px 9px;
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 3px;
+    text-align: left;
+    cursor: pointer;
+    position: relative;
+    transition: border-color 160ms ease, background 160ms ease, opacity 180ms ease, transform 160ms ease;
+  }
+
+  .node:hover {
+    border-color: var(--hair-strong);
+    background: var(--surface-2);
+    transform: translateY(-1px);
+  }
+
+  .node.is-selected {
+    border-color: var(--blue);
+    background: #171a1f;
+    box-shadow: inset 0 0 0 1px rgba(157, 180, 232, 0.15);
+  }
+
+  .node.is-dimmed { opacity: 0.17; }
+  .node.is-flow-active { border-color: #3a4049; }
+  .node.is-selected.is-dimmed { opacity: 1; }
+
+  .node[data-tone="blue"] { --tone: var(--blue); }
+  .node[data-tone="green"] { --tone: var(--green); }
+  .node[data-tone="orange"] { --tone: var(--orange); }
+  .node[data-tone="muted"] { --tone: #8d98a8; }
+
+  .node-top {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 12px;
+  }
+
+  .node-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--tone, var(--dim));
+    flex: none;
+  }
+
+  .node-tag {
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.035em;
+    text-transform: uppercase;
+    line-height: 1.25;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    flex: 1 1 auto;
+    min-width: 0;
+  }
+
+  .node-loc {
+    margin-left: auto;
+    flex: none;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.25;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .node-name {
+    font-family: var(--mono);
+    font-size: 13px;
+    line-height: 1.25;
+    color: var(--fg);
+    overflow-wrap: anywhere;
+  }
+
+  .node-role {
+    color: var(--muted);
+    font-size: 11.5px;
+    line-height: 1.38;
+    overflow-wrap: anywhere;
+  }
+
+  .node--entry {
+    border-style: dashed;
+    background: #101010;
+    padding: 7px 9px;
+  }
+  .node--entry .node-name { font-size: 12px; color: var(--key); }
+  .node--entry .node-role { font-size: 11px; color: var(--dim-ink); }
+
+  .node--external {
+    background: #131313;
+    border-color: #303030;
+  }
+
+  .node--app {
+    background: #151618;
+    border-color: #2e3238;
+  }
+
+  .node--page {
+    background: #121615;
+    border-color: #232c29;
+    padding: 7px 8px;
+    gap: 2px;
+  }
+  .node--page .node-name { font-size: 12.2px; }
+  .node--page .node-role { font-size: 11.2px; }
+
+  .node--support {
+    background: #131414;
+    padding: 7px 8px;
+  }
+  .node--support .node-name { font-size: 11px; }
+  .node--support .node-role { font-size: 11px; }
+
+  .node--controller {
+    background: #151414;
+    border-color: #302a24;
+    padding: 7px 8px;
+  }
+  .node--controller .node-name { font-size: 11px; letter-spacing: -0.03em; }
+  .node--controller .node-role { font-size: 11px; }
+
+  .node--domain {
+    background: #141613;
+    border-color: #2b3228;
+    padding: 7px 9px;
+  }
+  .node--domain .node-name { font-size: 12.5px; }
+
+  .node--seam {
+    background: #171512;
+    border-color: #42352a;
+  }
+  .node--seam .node-name { font-size: 13px; }
+
+  .node--store {
+    background: #111514;
+    border-color: #2c3a35;
+    padding: 9px 10px;
+    cursor: pointer;
+  }
+  .node--store:hover { background: #141918; }
+  .node--store .node-name { font-size: 12.5px; letter-spacing: -0.02em; }
+
+  .node--wide { grid-column: 1 / -1; }
+
+  .table-groups {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin-top: 5px;
+  }
+
+  .table-group {
+    display: grid;
+    grid-template-columns: 60px 1fr;
+    gap: 6px;
+    align-items: start;
+  }
+
+  .table-group-label {
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 22px;
+    letter-spacing: 0.03em;
+    text-transform: uppercase;
+  }
+
+  .table-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+  }
+
+  .table-chip {
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.4;
+    padding: 3px 6px;
+    border-radius: 5px;
+    border: 1px solid #26302d;
+    background: #161b1a;
+    color: #c9d3cf;
+    white-space: nowrap;
+  }
+
+  .signal-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    margin-top: 5px;
+  }
+
+  .signal-row {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-start;
+    justify-content: center;
+    gap: 1px;
+    padding: 5px 7px;
+    border-radius: 6px;
+    background: #14171b;
+    border: 1px solid #252b33;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.3;
+    color: #c5cbd4;
+  }
+
+  .signal-row span:first-child { overflow-wrap: anywhere; }
+  .signal-state { flex: none; color: var(--dim-ink); font-size: 11px; }
+  .signal-state.is-blue { color: var(--blue); }
+  .signal-state.is-orange { color: var(--orange); }
+
+  .panel-states {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px 10px;
+    margin-top: 5px;
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+  }
+
+  .panel-states span { display: inline-flex; align-items: center; gap: 4px; }
+  .panel-states b { font-size: 14px; line-height: 1; font-weight: 400; }
+  .glyph-idle { color: var(--muted); }
+  .glyph-paused { color: var(--orange); }
+  .glyph-running { color: var(--blue); }
+
+  .lane-notes {
+    margin-top: 2px;
+    padding: 9px 10px;
+    border: 1px dashed #2a2a2a;
+    border-radius: 10px;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.5;
+  }
+  .lane-notes b { color: var(--muted); font-weight: 500; }
+
+  .invariants {
+    margin-top: 22px;
+    padding-top: 18px;
+    border-top: 1px solid var(--hair);
+  }
+
+  .invariants h2 {
+    margin: 0 0 12px;
+    font-size: 18px;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+  }
+
+  .invariants-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 0 30px;
+  }
+
+  .invariant-row {
+    display: grid;
+    grid-template-columns: 16px 1fr;
+    gap: 9px;
+    padding: 9px 0;
+    border-bottom: 1px solid var(--hair);
+    color: #b9b9b4;
+    font-size: 13.5px;
+    line-height: 1.5;
+  }
+
+  .invariant-row:nth-last-child(-n + 2) { border-bottom: 0; }
+  .invariant-row::before {
+    content: "";
+    width: 6px;
+    height: 6px;
+    margin-top: 6px;
+    border-radius: 50%;
+    background: var(--blue);
+    opacity: 0.9;
+  }
+  .invariant-row:nth-child(2)::before { background: var(--green); }
+  .invariant-row:nth-child(3)::before { background: var(--orange); }
+  .invariant-row:nth-child(4)::before { background: var(--muted); }
+  .invariant-row:nth-child(5)::before { background: var(--green); }
+
+  .invariant-row strong { color: var(--fg); font-weight: 600; }
+  .invariant-row code { color: var(--key); font-family: var(--mono); font-size: 11.5px; }
+
+  .inspector {
+    position: sticky;
+    top: 84px;
+    max-height: calc(100vh - 106px);
+    overflow-y: auto;
+    padding: 17px;
+    border: 1px solid var(--hair);
+    border-radius: 16px;
+    background: #101010;
+  }
+
+  .inspector-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+
+  .insp-layer {
+    margin: 0 0 5px;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+  }
+
+  .inspector h2 {
+    margin: 0;
+    font-family: var(--mono);
+    font-size: 18px;
+    line-height: 1.25;
+    font-weight: 600;
+    letter-spacing: -0.015em;
+    overflow-wrap: anywhere;
+  }
+
+  .insp-path {
+    margin: 5px 0 0;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+  }
+
+  .inspector-role {
+    margin: 0 0 14px;
+    color: #c4c4bf;
+    font-size: 13.5px;
+    line-height: 1.55;
+  }
+
+  .insp-meta {
+    display: grid;
+    grid-template-columns: 70px 1fr;
+    gap: 7px 10px;
+    margin: 0 0 15px;
+    padding: 11px 0;
+    border-top: 1px solid var(--hair);
+    border-bottom: 1px solid var(--hair);
+    font-size: 11px;
+  }
+
+  .insp-meta dt {
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    line-height: 1.55;
+  }
+
+  .insp-meta dd {
+    margin: 0;
+    color: var(--key);
+    font-family: var(--mono);
+    font-size: 11.5px;
+    line-height: 1.5;
+    overflow-wrap: anywhere;
+  }
+
+  .insp-block { margin-top: 15px; }
+
+  .insp-block h3 {
+    margin: 0 0 7px;
+    color: var(--muted);
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    font-weight: 500;
+  }
+
+  .insp-note {
+    margin: 0;
+    padding: 9px 10px;
+    border: 1px dashed #303030;
+    border-radius: 9px;
+    color: #b0b0ab;
+    font-size: 12.5px;
+    line-height: 1.55;
+  }
+
+  .chip-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 5px;
+  }
+
+  .mod-chip {
+    appearance: none;
+    border: 1px solid var(--hair);
+    border-radius: 6px;
+    background: #151515;
+    color: var(--key);
+    padding: 4px 6px;
+    font-family: var(--mono);
+    font-size: 11px;
+    line-height: 1.3;
+    text-align: left;
+    cursor: pointer;
+  }
+  .mod-chip:hover { border-color: #454545; color: var(--fg); }
+
+  .mod-chip.is-static { cursor: default; color: var(--muted); }
+  .mod-chip.is-static:hover { border-color: var(--hair); color: var(--muted); }
+
+  .empty-line { color: var(--dim-ink); font-size: 12px; margin: 0; }
+
+  .insp-lead {
+    margin: 0 0 14px;
+    color: #c4c4bf;
+    font-size: 13.5px;
+    line-height: 1.56;
+  }
+
+  .flow-explainer {
+    margin: 0;
+    color: var(--muted);
+    font-size: 13px;
+    line-height: 1.52;
+  }
+
+  .jump-list {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+  }
+
+  .jump-btn {
+    appearance: none;
+    width: 100%;
+    border: 1px solid var(--hair);
+    border-radius: 8px;
+    background: #141414;
+    color: var(--fg);
+    padding: 7px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    text-align: left;
+    cursor: pointer;
+  }
+  .jump-btn:hover { border-color: #404040; background: #171717; }
+  .jump-btn code { font-family: var(--mono); font-size: 11.5px; color: var(--fg); }
+  .jump-btn span { color: var(--dim-ink); font-size: 11.5px; line-height: 1.38; }
+
+  .boundary-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    color: var(--muted);
+    font-size: 12.5px;
+    line-height: 1.5;
+  }
+  .boundary-list li { display: grid; grid-template-columns: 14px 1fr; gap: 6px; }
+  .boundary-list li::before { content: "—"; color: var(--dim-ink); font-family: var(--mono); }
+
+  footer {
+    max-width: 1540px;
+    margin: 0 auto;
+    padding: 18px 32px 38px;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    gap: 10px 24px;
+    color: var(--dim-ink);
+    font-family: var(--mono);
+    font-size: 11px;
+    border-top: 1px solid var(--hair);
+  }
+
+  @media (max-width: 1220px) {
+    .layout { grid-template-columns: 1fr; }
+    .inspector { position: static; max-height: none; }
+  }
+
+  @media (max-width: 1100px) {
+    .controllers-grid { grid-template-columns: 1fr; }
+    .controllers-grid .node:last-child { grid-column: auto; }
+  }
+
+  @media (max-width: 1020px) {
+    .hero { grid-template-columns: 1fr; gap: 26px; }
+    .spec-sheet { max-width: 520px; }
+    .topbar-inner { flex-wrap: wrap; }
+    .flow-controls { order: 3; width: 100%; margin-left: 0; overflow-x: auto; }
+    .clear-btn { margin-left: auto; }
+  }
+
+  @media (max-width: 900px) {
+    main { padding: 24px 18px 48px; }
+    .topbar-inner { padding: 10px 18px; }
+    footer { padding: 16px 18px 30px; }
+    .map-grid { grid-template-columns: 1fr; }
+    .edge-layer { display: none; }
+    .map-shell { background-image: none; }
+    .theme-ribbon .ribbon-note { white-space: normal; }
+    .swatches { margin-left: 0; }
+    .invariants-grid { grid-template-columns: 1fr; }
+    .invariant-row:nth-last-child(-n + 2) { border-bottom: 1px solid var(--hair); }
+    .invariant-row:last-child { border-bottom: 0; }
+  }
+
+  @media (max-width: 520px) {
+    .pair-grid, .support-grid, .triple-grid { grid-template-columns: 1fr; }
+    .node--wide { grid-column: auto; }
+    .table-group { grid-template-columns: 1fr; gap: 2px; }
+    .table-group-label { line-height: 1.4; }
+    .spec-sheet > div { grid-template-columns: 1fr; gap: 2px; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    html { scroll-behavior: auto; }
+    *, *::before, *::after {
+      transition-duration: 0.001ms !important;
+      animation-duration: 0.001ms !important;
+    }
+  }
+</style>
+</head>
+<body>
+<a class="skip-link" href="#map-shell">Skip to architecture map</a>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="brand" href="#top">
+      <svg class="brand-mark" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <rect x="2.5" y="3.5" width="19" height="17" rx="4" stroke="#3a3a3a"/>
+        <path d="M7 9h7M7 12.5h10M7 16h5" stroke="#ededeb" stroke-width="1.4" stroke-linecap="round"/>
+        <circle cx="17.2" cy="9" r="1.8" fill="#ffc799"/>
+      </svg>
+      <span>cadence-ledger</span>
+    </a>
+
+    <nav class="flow-controls" aria-label="Flow lens">
+      <button class="flow-btn" type="button" data-flow-btn="all" aria-pressed="true">
+        <span class="flow-dot" data-kind="all"></span>All edges
+      </button>
+      <button class="flow-btn" type="button" data-flow-btn="ledger" aria-pressed="false">
+        <span class="flow-dot" data-kind="read"></span>Ledger read
+      </button>
+      <button class="flow-btn" type="button" data-flow-btn="habits" aria-pressed="false">
+        <span class="flow-dot" data-kind="write"></span>Habits writes
+      </button>
+      <button class="flow-btn" type="button" data-flow-btn="cadence" aria-pressed="false">
+        <span class="flow-dot" data-kind="route"></span>Cadence writes
+      </button>
+      <button class="flow-btn" type="button" data-flow-btn="signals" aria-pressed="false">
+        <span class="flow-dot" data-kind="signal"></span>Live signals
+      </button>
+    </nav>
+
+    <button class="ghost-btn" id="top-clear" type="button" hidden>Clear selection</button>
+  </div>
+</header>
+
+<main id="top">
+  <section class="hero" aria-labelledby="page-title">
+    <div class="hero-copy">
+      <h1 id="page-title">cadence-ledger <span>architecture atlas</span></h1>
+      <p>
+        A Textual focus ledger and a terminal focus timer share two SQLite stores,
+        two TOML settings files, and a small set of runtime signals. Everything is
+        local, lazy, and explicit about who reads and who writes.
+      </p>
+    </div>
+
+    <dl class="spec-sheet" aria-label="System at a glance">
+      <div><dt>Python</dt><dd>29 Python files · 10,155 lines</dd></div>
+      <div><dt>Local state</dt><dd>2 SQLite DBs · 2 TOML files</dd></div>
+      <div><dt>Runtime</dt><dd>2 TUI processes · 3 signals · 0 daemons</dd></div>
+      <div><dt>Geometry</dt><dd>90×26 minimum · exact Rich display cells</dd></div>
+    </dl>
+  </section>
+
+  <div class="layout">
+    <section class="diagram-col" aria-label="Architecture diagram">
+      <div class="map-toolbar">
+        <p class="map-caption">
+          <strong>Three lanes, one local loop.</strong>
+          Cadence writes truth on the left; shared state sits in the middle;
+          Ledger composes the view and writes only its own sidecar database on the right.
+        </p>
+        <ul class="legend" aria-label="Edge legend">
+          <li><span class="line-sample route"></span>route</li>
+          <li><span class="line-sample read"></span>read</li>
+          <li><span class="line-sample write"></span>write / trigger</li>
+          <li><span class="line-sample signal"></span>live signal</li>
+        </ul>
+      </div>
+
+      <div class="map-shell" id="map-shell">
+        <svg class="edge-layer" id="edge-layer" aria-hidden="true"></svg>
+
+        <button class="theme-ribbon" type="button" data-node="fstat-theme">
+          <code>fstat_theme.py</code>
+          <span class="ribbon-label">Carbon Ember — shared palette &amp; semantic color roles</span>
+          <span class="swatches" aria-hidden="true">
+            <span class="swatch" style="background:#111111" title="BG #111111"></span>
+            <span class="swatch" style="background:#ededeb" title="FG #ededeb"></span>
+            <span class="swatch" style="background:#a0a0a0" title="MUTED #a0a0a0"></span>
+            <span class="swatch" style="background:#9db4e8" title="BLUE #9db4e8"></span>
+            <span class="swatch" style="background:#99ffe4" title="GREEN #99ffe4"></span>
+            <span class="swatch" style="background:#ffc799" title="ORANGE #ffc799"></span>
+            <span class="swatch" style="background:#ff8080" title="RED #ff8080"></span>
+          </span>
+          <span class="ribbon-note">imported by fstat_ui · sw_render · sw_app</span>
+        </button>
+
+        <div class="map-grid" id="map-grid">
+          <section class="lane lane--cadence" aria-labelledby="cadence-lane-title">
+            <header class="lane-head">
+              <h2 id="cadence-lane-title">CADENCE</h2>
+              <p>timer · writer</p>
+            </header>
+            <p class="lane-hint">Terminal loop → pure state → atomic history sink.</p>
+
+            <button class="node node--entry" type="button" data-node="sw-entry" data-tone="muted">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">ENTRY SHIM</span><span class="node-loc">exec</span></span>
+              <span class="node-name">~/.local/bin/cadence</span>
+              <span class="node-role">python3 sw_app.py</span>
+            </button>
+
+            <button class="node node--app" type="button" data-node="sw-app" data-tone="blue">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">TUI · CONTROLLER</span><span class="node-loc">725 loc</span></span>
+              <span class="node-name">sw_app.py</span>
+              <span class="node-role">loop · keys · lock · cleanup · sidecars</span>
+            </button>
+
+            <div class="pair-grid">
+              <button class="node" type="button" data-node="sw-engine" data-tone="green">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PURE STATE</span><span class="node-loc">240</span></span>
+                <span class="node-name">sw_engine.py</span>
+                <span class="node-role">stopwatch · pomodoro</span>
+              </button>
+              <button class="node" type="button" data-node="sw-render" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">ANSI VIEW</span><span class="node-loc">879</span></span>
+                <span class="node-name">sw_render.py</span>
+                <span class="node-role">exact cell frames</span>
+              </button>
+            </div>
+
+            <button class="node node--domain" type="button" data-node="fstat-history" data-tone="orange">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">HISTORY WRITER</span><span class="node-loc">197</span></span>
+              <span class="node-name">fstat_history.py</span>
+              <span class="node-role">schema · atomic record_session · stats</span>
+            </button>
+
+            <div class="lane-notes">
+              <b>0.2 s loop</b> · tick engine → save completed phase → sync sidecars → render ANSI diff → read key<br>
+              <b>Signals</b> SIGINT / SIGTERM / SIGHUP restore terminal &amp; unlink sidecars.
+            </div>
+          </section>
+
+          <section class="lane lane--state" aria-labelledby="state-lane-title">
+            <header class="lane-head">
+              <h2 id="state-lane-title">STATE &amp; SIGNALS</h2>
+              <p>shared</p>
+            </header>
+            <p class="lane-hint">Shared ground between the two processes.</p>
+
+            <button class="node node--external" type="button" data-node="panel-widget" data-tone="blue">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">KDE PANEL</span><span class="node-loc">external</span></span>
+              <span class="node-name">command output widget</span>
+              <span class="node-role">reads sidecars · launches cadence on click/wheel</span>
+              <span class="panel-states" aria-label="Panel icon states">
+                <span><b class="glyph-idle">✦</b> idle</span>
+                <span><b class="glyph-paused">◷</b> paused</span>
+                <span><b class="glyph-running">◷</b> running</span>
+              </span>
+            </button>
+
+            <button class="node node--store" type="button" data-node="runtime-signals" data-tone="blue">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">RUNTIME · /TMP</span><span class="node-loc">3 signals</span></span>
+              <span class="node-name">cadence signals</span>
+              <span class="signal-list">
+                <span class="signal-row"><span>cadence-ledger.txt</span><span class="signal-state">time only</span></span>
+                <span class="signal-row"><span>cadence-ledger.running</span><span class="signal-state is-blue">active marker</span></span>
+                <span class="signal-row"><span>cadence-ledger.lock</span><span class="signal-state is-orange">flock</span></span>
+              </span>
+            </button>
+
+            <button class="node node--store" type="button" data-node="history-db" data-tone="green">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">SQLITE · SOURCE</span><span class="node-loc">3 tables</span></span>
+              <span class="node-name">history.db</span>
+              <span class="node-role">completed focus · read-only from ledger</span>
+              <span class="table-chips">
+                <span class="table-chip">history</span>
+                <span class="table-chip">session_meta</span>
+                <span class="table-chip">day_meta</span>
+              </span>
+            </button>
+
+            <button class="node node--seam" type="button" data-node="fstat-config" data-tone="orange">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">CONFIG SEAM</span><span class="node-loc">265 loc</span></span>
+              <span class="node-name">fstat_config.py</span>
+              <span class="node-role">paths · validation · atomic TOML load/save</span>
+            </button>
+
+            <button class="node node--store" type="button" data-node="config-files" data-tone="orange">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">TOML · SETTINGS</span><span class="node-loc">2 files</span></span>
+              <span class="node-name">~/.config/cadence-ledger/</span>
+              <span class="table-chips">
+                <span class="table-chip">config.toml</span>
+                <span class="table-chip">pomodoro.toml</span>
+              </span>
+              <span class="node-role">daily goal · presets · notifications</span>
+            </button>
+
+            <button class="node node--seam" type="button" data-node="fstat-store" data-tone="orange">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">STORAGE SEAM</span><span class="node-loc">88 loc</span></span>
+              <span class="node-name">fstat_store.py</span>
+              <span class="node-role">habits.db path · read-only RO · BEGIN IMMEDIATE writes · lazy DDL · migration hook · permutation check</span>
+            </button>
+
+            <button class="node node--store" type="button" data-node="habits-db" data-tone="green">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">SQLITE · HABITS</span><span class="node-loc">8 tables</span></span>
+              <span class="node-name">habits.db</span>
+              <span class="table-groups">
+                <span class="table-group">
+                  <span class="table-group-label">Habits</span>
+                  <span class="table-chips"><span class="table-chip">habits</span><span class="table-chip">habit_checks</span><span class="table-chip">main_habits</span><span class="table-chip">main_habit_days</span></span>
+                </span>
+                <span class="table-group">
+                  <span class="table-group-label">Monthly</span>
+                  <span class="table-chips"><span class="table-chip">monthly_todos</span></span>
+                </span>
+                <span class="table-group">
+                  <span class="table-group-label">Daily</span>
+                  <span class="table-chips"><span class="table-chip">daily_todos</span></span>
+                </span>
+                <span class="table-group">
+                  <span class="table-group-label">Water</span>
+                  <span class="table-chips"><span class="table-chip">water_log</span><span class="table-chip">water_settings</span></span>
+                </span>
+              </span>
+            </button>
+          </section>
+
+          <section class="lane lane--ledger" aria-labelledby="ledger-lane-title">
+            <header class="lane-head">
+              <h2 id="ledger-lane-title">LEDGER</h2>
+              <p>read-mostly TUI · writer of habits.db</p>
+            </header>
+            <p class="lane-hint">Top-to-bottom composition: shell routes pages; controllers handle input; domain adapters persist.</p>
+
+            <button class="node node--entry" type="button" data-node="ledger-entry" data-tone="muted">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">ENTRY SHIM</span><span class="node-loc">exec</span></span>
+              <span class="node-name">~/.local/bin/ledger</span>
+              <span class="node-role">python3 fstat_app.py</span>
+            </button>
+
+            <button class="node node--app" type="button" data-node="fstat-app" data-tone="blue">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">TEXTUAL APP · STATE</span><span class="node-loc">763 loc</span></span>
+              <span class="node-name">fstat_app.py</span>
+              <span class="node-role">FstatApp · AppState · routing · refresh · lazy module isolation · 3 EditorState slots</span>
+            </button>
+
+            <button class="node node--domain" type="button" data-node="fstat-data" data-tone="green">
+              <span class="node-top"><span class="node-dot"></span><span class="node-tag">READ MODEL</span><span class="node-loc">278 loc</span></span>
+              <span class="node-name">fstat_data.py</span>
+              <span class="node-role">DataSnapshot · sessions · goals · streaks · read_live_stopwatch()</span>
+            </button>
+
+            <div class="triple-grid">
+              <button class="node node--support" type="button" data-node="fstat-shell" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">CHROME</span><span class="node-loc">183</span></span>
+                <span class="node-name">fstat_shell.py</span>
+                <span class="node-role">header · footer · rules</span>
+              </button>
+              <button class="node node--support" type="button" data-node="fstat-ui" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE UI</span><span class="node-loc">531</span></span>
+                <span class="node-name">fstat_ui.py</span>
+                <span class="node-role">Page · spread · cells</span>
+              </button>
+              <button class="node node--support" type="button" data-node="fstat-pages" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">REGISTRY</span><span class="node-loc">22</span></span>
+                <span class="node-name">fstat_pages.py</span>
+                <span class="node-role">ordered nav map</span>
+              </button>
+            </div>
+
+            <div class="pages-grid" aria-label="Ledger pages">
+              <button class="node node--page" type="button" data-node="overview-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">325</span></span>
+                <span class="node-name">OverviewPage</span>
+                <span class="node-role">today · stats · 14-day chart · recent</span>
+              </button>
+              <button class="node node--page" type="button" data-node="trends-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">480</span></span>
+                <span class="node-name">TrendsPage</span>
+                <span class="node-role">ranges · bars · weeks/months/labels</span>
+              </button>
+              <button class="node node--page" type="button" data-node="calendar-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">883</span></span>
+                <span class="node-name">CalendarPage</span>
+                <span class="node-role">month grid · side panel · hitboxes · scroll</span>
+              </button>
+              <button class="node node--page" type="button" data-node="habits-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">453</span></span>
+                <span class="node-name">HabitsPage</span>
+                <span class="node-role">checklist · water block · 7-day strip</span>
+              </button>
+              <button class="node node--page" type="button" data-node="daily-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">192</span></span>
+                <span class="node-name">DailyPage</span>
+                <span class="node-role">tasks · carry-over ↪ · read-only past</span>
+              </button>
+              <button class="node node--page" type="button" data-node="monthly-page" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">PAGE</span><span class="node-loc">249</span></span>
+                <span class="node-name">MonthlyPage</span>
+                <span class="node-role">month goals · progress · legend</span>
+              </button>
+            </div>
+
+            <div class="support-grid" aria-label="Shared ledger support">
+              <button class="node node--support" type="button" data-node="calendar-model" data-tone="green">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">FACTS MODEL</span><span class="node-loc">165</span></span>
+                <span class="node-name">fstat_calendar_model.py</span>
+                <span class="node-role">MonthFacts · DayFacts · shift_month</span>
+              </button>
+              <button class="node node--support" type="button" data-node="editor" data-tone="orange">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">EDIT MECHANICS</span><span class="node-loc">172</span></span>
+                <span class="node-name">fstat_editor.py</span>
+                <span class="node-role">EditorState · edit keys · reorder</span>
+              </button>
+              <button class="node node--support" type="button" data-node="goal-modal" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">MODAL</span><span class="node-loc">113</span></span>
+                <span class="node-name">fstat_goal_settings.py</span>
+                <span class="node-role">daily goal stepper</span>
+              </button>
+              <button class="node node--support" type="button" data-node="water-modal" data-tone="blue">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">MODAL</span><span class="node-loc">123</span></span>
+                <span class="node-name">fstat_water_settings.py</span>
+                <span class="node-role">water goal stepper</span>
+              </button>
+            </div>
+
+            <div class="controllers-grid" aria-label="Ledger controllers">
+              <button class="node node--controller" type="button" data-node="habit-controller" data-tone="orange">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">MIXIN</span><span class="node-loc">623</span></span>
+                <span class="node-name">fstat_habits_controller.py</span>
+                <span class="node-role">habits · water actions</span>
+              </button>
+              <button class="node node--controller" type="button" data-node="daily-controller" data-tone="orange">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">MIXIN</span><span class="node-loc">396</span></span>
+                <span class="node-name">fstat_daily_controller.py</span>
+                <span class="node-role">daily actions</span>
+              </button>
+              <button class="node node--controller" type="button" data-node="monthly-controller" data-tone="orange">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">MIXIN</span><span class="node-loc">396</span></span>
+                <span class="node-name">fstat_monthly_controller.py</span>
+                <span class="node-role">monthly goals</span>
+              </button>
+            </div>
+
+            <div class="stack-grid" aria-label="Ledger write domains">
+              <button class="node node--domain" type="button" data-node="fstat-habits" data-tone="green">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">DOMAIN</span><span class="node-loc">933 loc</span></span>
+                <span class="node-name">fstat_habits.py</span>
+                <span class="node-role">habits · main habits · monthly todos · snapshots · migrations</span>
+              </button>
+              <button class="node node--domain" type="button" data-node="fstat-water" data-tone="green">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">DOMAIN</span><span class="node-loc">231 loc</span></span>
+                <span class="node-name">fstat_water.py</span>
+                <span class="node-role">goal snapshots · adjust · month counts</span>
+              </button>
+              <button class="node node--domain" type="button" data-node="fstat-daily" data-tone="green">
+                <span class="node-top"><span class="node-dot"></span><span class="node-tag">DOMAIN</span><span class="node-loc">218 loc</span></span>
+                <span class="node-name">fstat_daily.py</span>
+                <span class="node-role">tasks · carry-over rollover</span>
+              </button>
+            </div>
+          </section>
+        </div>
+      </div>
+
+      <section class="invariants" aria-labelledby="invariants-title">
+        <h2 id="invariants-title">Invariants the architecture protects</h2>
+        <div class="invariants-grid">
+          <div class="invariant-row"><span><strong>History has one writer.</strong> <code>cadence</code> saves completed sessions through <code>fstat_history</code>; <code>ledger</code> opens <code>history.db</code> read-only.</span></div>
+          <div class="invariant-row"><span><strong>Habits have one transaction seam.</strong> Habit, water, and daily domains keep their SQL and types, while <code>fstat_store</code> owns timeout, transaction, lazy DDL and migration policy.</span></div>
+          <div class="invariant-row"><span><strong>No daemon, no network.</strong> Both TUIs run only while open; the panel widget is a file reader and launcher, not a service. A single <code>flock</code> keeps cadence unique.</span></div>
+          <div class="invariant-row"><span><strong>Live state is split by meaning.</strong> Time stays in the compatibility sidecar; active/stopped is an existence marker; the tooltip remains time-only.</span></div>
+          <div class="invariant-row"><span><strong>One page shell.</strong> <code>Page.render()</code> resolves size, error, optional domain error, required state and margins before <code>render_body()</code>; exact Rich-cell geometry is preserved at 90×26 and 118×32.</span></div>
+          <div class="invariant-row"><span><strong>Failures stay local.</strong> Lazy module imports and page-level error hooks turn missing or corrupt sidecars into calm panels instead of taking the app down.</span></div>
+        </div>
+      </section>
+    </section>
+
+    <aside class="inspector" id="inspector" aria-live="polite" aria-label="Inspector">
+      <div class="inspector-top">
+        <div>
+          <p class="insp-layer" id="insp-layer">SYSTEM VIEW</p>
+          <h2 id="insp-title">How to read this map</h2>
+          <p class="insp-path" id="insp-path">Three lanes · explicit lanes for process, state, and UI</p>
+        </div>
+        <button class="ghost-btn" id="insp-clear" type="button" hidden>Clear</button>
+      </div>
+
+      <div id="insp-default">
+        <p class="insp-lead">
+          Select any module, store, or entry shim to inspect its role and direct
+          dependencies. Use the lens buttons to isolate one flow across the map.
+        </p>
+
+        <div class="insp-block">
+          <h3>Active lens</h3>
+          <p class="flow-explainer" id="flow-explainer">All edges visible. Solid lines show composition or reads; orange marks writes and triggers; dashed blue marks runtime signals.</p>
+        </div>
+
+        <div class="insp-block">
+          <h3>Shared seams</h3>
+          <div class="jump-list">
+            <button class="jump-btn" type="button" data-jump="fstat-store"><code>fstat_store.py</code><span>single transactional seam for habits.db</span></button>
+            <button class="jump-btn" type="button" data-jump="editor"><code>fstat_editor.py</code><span>shared edit buffer + reorder mechanics</span></button>
+            <button class="jump-btn" type="button" data-jump="calendar-model"><code>fstat_calendar_model.py</code><span>pure Calendar facts separate from layout</span></button>
+            <button class="jump-btn" type="button" data-jump="fstat-ui"><code>fstat_ui.py</code><span>Page chrome hook + shared spread()</span></button>
+          </div>
+        </div>
+
+        <div class="insp-block">
+          <h3>Boundaries</h3>
+          <ul class="boundary-list">
+            <li><span><code>ledger</code> read-only to <code>history.db</code></span></li>
+            <li><span><code>cadence</code> never touches <code>habits.db</code></span></li>
+            <li><span>habits tables create lazily on first write</span></li>
+            <li><span>panel reads files; it never reads SQLite</span></li>
+          </ul>
+        </div>
+      </div>
+
+      <div id="insp-detail" hidden></div>
+    </aside>
+  </div>
+</main>
+
+<footer>
+  <span>cadence-ledger · architecture diagram derived from the current source tree</span>
+  <span>29 Python files · 10,155 lines · Carbon Ember · offline single file</span>
+</footer>
+
+<script>
+(() => {
+  "use strict";
+
+  const COLORS = {
+    route: "#98a2b3",
+    read: "#99ffe4",
+    write: "#ffc799",
+    signal: "#9db4e8"
+  };
+
+  const FLOWS = {
+    all: "All edges visible. Solid lines show composition or reads; orange marks writes and triggers; dashed blue marks runtime signals.",
+    ledger: "Ledger read path: the Textual app composes pages and reads history/config into a snapshot; it only mutates habits.db through its controllers and store seam.",
+    habits: "Habits write path: Habit, Daily and Monthly controllers converge on fstat_store.py, which owns transactions and lazy additive DDL for habits.db.",
+    cadence: "Cadence write path: the terminal loop saves completed sessions through fstat_history, settings through fstat_config, and runtime state through sidecars.",
+    signals: "Live signal path: cadence writes /tmp sidecars; the KDE panel widget reads them and launches cadence; fstat_data reads only the time-only file for the live chip."
+  };
+
+  const MODULES = {
+    "fstat-theme": {
+      title: "fstat_theme.py", layer: "Shared · visual system", path: "src/cadence_ledger/fstat_theme.py",
+      loc: "29 lines", tone: "orange", flows: ["ledger", "cadence"], deps: [],
+      role: "Carbon Ember palette, heat tile ramps and pulse target. Single token source across ledger and cadence; no imports.",
+      note: "Color is semantic: green = met/done, blue = active/in progress, orange = goal/warning, red reserved for error emphasis."
+    },
+    "sw-entry": {
+      title: "~/.local/bin/cadence", layer: "Entry · shell shim", path: "~/.local/bin/cadence",
+      loc: "3-line sh wrapper", tone: "muted", flows: ["cadence", "signals"], deps: ["sw-app"],
+      role: "POSIX shell wrapper that execs python3 sw_app.py in the app directory."
+    },
+    "ledger-entry": {
+      title: "~/.local/bin/ledger", layer: "Entry · shell shim", path: "~/.local/bin/ledger",
+      loc: "3-line sh wrapper", tone: "muted", flows: ["ledger"], deps: ["fstat-app"],
+      role: "POSIX shell wrapper that execs python3 fstat_app.py in the app directory."
+    },
+    "panel-widget": {
+      title: "KDE panel command widget", layer: "External · Plasma applet", path: "KDE Plasma command-output widget",
+      loc: "Plasma applet config", tone: "blue", flows: ["signals", "cadence"], deps: ["runtime-signals", "sw-entry"],
+      role: "Icon-only widget. Shows muted ✦ when cadence is idle, orange ◷ when open but paused/stopped, and blue ◷ while the active timer is running.",
+      note: "Click and mouse-wheel launch cadence; the tooltip keeps live digits from /tmp/cadence-ledger.txt. Running state is an existence check on the .running marker."
+    },
+    "sw-app": {
+      title: "sw_app.py", layer: "Cadence · terminal controller", path: "src/cadence_ledger/sw_app.py",
+      loc: "725 lines", tone: "blue", flows: ["cadence", "signals"],
+      deps: ["sw-engine", "sw-render", "fstat-history", "fstat-config", "fstat-theme", "runtime-signals"],
+      role: "Owns the terminal lifecycle, 0.2 s loop, key and settings handling, single-instance flock, signal cleanup, notifications, goal animation and sidecar sync.",
+      note: "Cleanup restores terminal modes and unlinks both sidecar files; stale state cannot outlive a normal exit."
+    },
+    "sw-engine": {
+      title: "sw_engine.py", layer: "Cadence · pure state", path: "src/cadence_ledger/sw_engine.py",
+      loc: "240 lines", tone: "green", flows: ["cadence"], deps: ["fstat-config"],
+      role: "Deterministic stopwatch + pomodoro state machine: elapsed/remaining, phase transitions, cycle count, presets, skip, reset and minute adjustment. No file or terminal I/O.",
+      note: "Pomodoro preset objects come from fstat_config through sw_app, keeping timing logic testable in isolation."
+    },
+    "sw-render": {
+      title: "sw_render.py", layer: "Cadence · ANSI renderer", path: "src/cadence_ledger/sw_render.py",
+      loc: "879 lines", tone: "blue", flows: ["cadence"], deps: ["fstat-theme", "fstat-config"],
+      role: "Builds ANSI frames for stopwatch, pomodoro, settings and the 90×26 too-small screen using Rich cell widths for exact layout at 118×32, 100×28 and 90×26."
+    },
+    "fstat-history": {
+      title: "fstat_history.py", layer: "Shared · history writer", path: "src/cadence_ledger/fstat_history.py",
+      loc: "197 lines", tone: "orange", flows: ["cadence"], deps: ["fstat-config"],
+      role: "Owns the writable path to history.db: ensure_schema, transactional record_session for history + session_meta + day_meta, and load_stats for cadence. Only sw_app imports it.",
+      note: "A session row and its metadata + daily goal snapshot are written in the same BEGIN IMMEDIATE transaction."
+    },
+    "runtime-signals": {
+      title: "cadence runtime signals", layer: "Runtime · /tmp + XDG runtime", path: "/tmp/cadence-ledger.txt · /tmp/cadence-ledger.running · $XDG_RUNTIME_DIR/cadence-ledger.lock",
+      loc: "3 signals", tone: "blue", flows: ["signals", "cadence", "ledger"], deps: ["fstat-config"],
+      role: "cadence writes the time-only sidecar every loop and creates the .running marker only while a stopwatch or pomodoro phase is active. The lock enforces one cadence process. Panel reads both sidecars; fstat_data reads time only.",
+      note: "On startup the app clears a stale running marker; on normal exit cleanup unlinks both sidecars."
+    },
+    "history-db": {
+      title: "history.db", layer: "SQLite · source of truth", path: "~/.local/share/cadence-ledger/history.db",
+      loc: "3 tables", tone: "green", flows: ["ledger", "cadence"], deps: ["fstat-config"],
+      role: "Completed focus history. Written by cadence through fstat_history; opened read-only by fstat_data. Holds sessions, labels/source/start metadata, and per-day goal snapshots.",
+      note: "history stores sessions; session_meta adds label, started_at and source; day_meta snapshots goal_minutes per day."
+    },
+    "fstat-config": {
+      title: "fstat_config.py", layer: "Shared · config + paths", path: "src/cadence_ledger/fstat_config.py",
+      loc: "265 lines", tone: "orange", flows: ["ledger", "cadence", "signals"], deps: [],
+      role: "Single owner of shared paths (config dir, data dirs, DB paths, sidecars, lock), typed validation, and atomic TOML load/save for daily goal and pomodoro settings.",
+      note: "Writes use tempfile + fsync + os.replace; validation errors stay as calm ConfigError messages."
+    },
+    "config-files": {
+      title: "TOML settings", layer: "TOML · user configuration", path: "~/.config/cadence-ledger/config.toml · pomodoro.toml",
+      loc: "2 files", tone: "orange", flows: ["ledger", "cadence"], deps: ["fstat-config"],
+      role: "Daily focus goal and pomodoro presets/notifications. Edited from ledger's goal modal and cadence's settings overlay; parsed with tomllib and validated through fstat_config."
+    },
+    "fstat-store": {
+      title: "fstat_store.py", layer: "Shared · storage seam", path: "src/cadence_ledger/fstat_store.py",
+      loc: "88 lines", tone: "orange", flows: ["habits", "ledger"], deps: [],
+      role: "Narrow habits.db seam: DB_PATH + resolve_path, date parsing, table probing, read-only connections, BEGIN IMMEDIATE write connections, lazy DDL + migration hook, and permutation validation.",
+      note: "Each domain keeps its own DDL, queries and snapshot types; only timeout, transaction and schema-ensure policy lives here."
+    },
+    "habits-db": {
+      title: "habits.db", layer: "SQLite · sidecar database", path: "~/.local/share/cadence-ledger/habits.db",
+      loc: "8 active tables", tone: "green", flows: ["ledger", "habits"], deps: ["fstat-store"],
+      role: "User-maintained habits, main habits, monthly goals, daily tasks and water log/settings. Tables are created lazily on first write and every mutation runs through fstat_store.",
+      note: "Active tables: habits, habit_checks, main_habits, main_habit_days, monthly_todos, daily_todos, water_log, water_settings. Legacy main_habit tables migrate on first write."
+    },
+    "fstat-app": {
+      title: "fstat_app.py", layer: "Ledger · application shell", path: "src/cadence_ledger/fstat_app.py",
+      loc: "763 lines", tone: "blue", flows: ["ledger", "habits", "signals"],
+      deps: ["fstat-shell", "fstat-ui", "fstat-pages", "fstat-data", "fstat-habits", "fstat-water", "fstat-daily", "fstat-config", "editor", "goal-modal", "habit-controller", "daily-controller", "monthly-controller", "calendar-model"],
+      role: "Textual app + controller mixin composition. AppState holds snapshot, live chip, page errors, per-page navigation, EditorState slots and water/daily data. Composes widgets, reloads data, routes keys and resizes.",
+      note: "Optional module imports isolate habits/daily/water failures into page-level error panels instead of crashing the app."
+    },
+    "fstat-data": {
+      title: "fstat_data.py", layer: "Ledger · read model", path: "src/cadence_ledger/fstat_data.py",
+      loc: "278 lines", tone: "green", flows: ["ledger", "signals"], deps: ["fstat-config"],
+      role: "Read-only projection over history.db, config and the live sidecar: Session/DataSnapshot, daily focus, goal snapshots, session counts, label totals, streaks and goal_seconds. Validates the time-only live stopwatch string.",
+      note: "Never writes history.db; absent or corrupt files resolve to empty/partial views so the ledger still opens."
+    },
+    "fstat-shell": {
+      title: "fstat_shell.py", layer: "Ledger · chrome widgets", path: "src/cadence_ledger/fstat_shell.py",
+      loc: "183 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-pages", "fstat-ui"],
+      role: "Hairline, responsive HeaderBar with six-page clickable navigation, contextual FooterBar and the TooSmall resize panel."
+    },
+    "fstat-ui": {
+      title: "fstat_ui.py", layer: "Ledger · UI toolkit + Page seam", path: "src/cadence_ledger/fstat_ui.py",
+      loc: "531 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-theme"],
+      role: "Rich/cell layout helpers, formatting, gauges, braille overlays, hero digit rows, error screen, spread() and section_title(). Page.render() centralizes prepare, size, error, domain-error, required-state, margin and render_body hooks.",
+      note: "Pages implement required_state(), extra_error(), min_size() and render_body(); all truncation and hitboxes use Rich display cells."
+    },
+    "fstat-pages": {
+      title: "fstat_pages.py", layer: "Ledger · navigation registry", path: "src/cadence_ledger/fstat_pages.py",
+      loc: "22 lines", tone: "blue", flows: ["ledger"], deps: [],
+      role: "Single ordered page registry: PAGE_IDS, PAGE_SELECTORS, PAGE_* indices and NAV. Shared by router, header navigation and controllers."
+    },
+    "overview-page": {
+      title: "OverviewPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_overview.py",
+      loc: "325 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-ui"],
+      role: "Today vs goal hero, stat strip (streak, week, all-time, average), 14-day focus chart with braille rolling average, and RECENT sessions filling the available height."
+    },
+    "trends-page": {
+      title: "TrendsPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_trends.py",
+      loc: "480 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-ui", "fstat-theme"],
+      role: "Range selector 7d/30d/90d/All, bucketed daily-focus bars with goal rail and braille average, plus weeks/months/labels ledger columns (LAST 5 WEEKS heat strips)."
+    },
+    "calendar-page": {
+      title: "CalendarPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_calendar.py",
+      loc: "883 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-ui", "fstat-theme", "calendar-model"],
+      role: "Month grid and intensity tiles, habit marks, summary blocks (habits, water, monthly goals), day-detail side panel, click hitboxes, mouse scroll and month/day navigation.",
+      note: "Layout and hitboxes stay local; month/day facts come from fstat_calendar_model."
+    },
+    "habits-page": {
+      title: "HabitsPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_habits_page.py",
+      loc: "453 lines", tone: "blue", flows: ["ledger", "habits"], deps: ["fstat-ui", "fstat-water"],
+      role: "Day header, main-habit tick-only rows, regular habit checklist, inline prompt feedback, water logger block with hitboxes, hairline separator and rolling LAST 7 DAYS strip.",
+      note: "Water block owns its own click hitboxes for −/+, gauge and goal readout; past days are read-only."
+    },
+    "daily-page": {
+      title: "DailyPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_daily_page.py",
+      loc: "192 lines", tone: "blue", flows: ["ledger", "habits"], deps: ["fstat-ui", "fstat-daily"],
+      role: "Day header and progress bar, read-only past days, carried ↪ markers, task checklist, inline prompts and generic past-day navigation.",
+      note: "Uses rich display cells so long task names crop cleanly without moving the cursor or carried marker."
+    },
+    "monthly-page": {
+      title: "MonthlyPage", layer: "Ledger · page", path: "src/cadence_ledger/fstat_monthly_page.py",
+      loc: "249 lines", tone: "blue", flows: ["ledger", "habits"], deps: ["fstat-ui", "calendar-model"],
+      role: "Month header with clickable arrows, progress bar, monthly goal checklist with ! priority display, legend and inline prompts."
+    },
+    "calendar-model": {
+      title: "fstat_calendar_model.py", layer: "Ledger · pure facts", path: "src/cadence_ledger/fstat_calendar_model.py",
+      loc: "165 lines", tone: "green", flows: ["ledger"], deps: ["fstat-ui"],
+      role: "Calendar facts decoupled from layout: MonthFacts, DayFacts, TrackerFact, habit/water/monthly row facts and shift_month().",
+      note: "Row facts carry label, icon, suffix and style category; CalendarPage turns them into Rich rows and hitboxes."
+    },
+    "editor": {
+      title: "fstat_editor.py", layer: "Ledger · shared edit mechanics", path: "src/cadence_ledger/fstat_editor.py",
+      loc: "172 lines", tone: "orange", flows: ["ledger", "habits"], deps: [],
+      role: "EditorState plus process_edit_key, reconcile_reorder, move_reorder and error_message helpers shared by the Habit, Daily and Monthly controllers.",
+      note: "Three EditorState slots live in AppState; page-specific notice text and selection rules stay in their controllers."
+    },
+    "goal-modal": {
+      title: "fstat_goal_settings.py", layer: "Ledger · modal", path: "src/cadence_ledger/fstat_goal_settings.py",
+      loc: "113 lines", tone: "blue", flows: ["ledger"], deps: ["fstat-ui"],
+      role: "GoalSettingsScreen ModalScreen: daily focus goal stepper with validation; fstat_app persists through fstat_config.save_daily_goal_minutes()."
+    },
+    "water-modal": {
+      title: "fstat_water_settings.py", layer: "Ledger · modal", path: "src/cadence_ledger/fstat_water_settings.py",
+      loc: "123 lines", tone: "blue", flows: ["ledger", "habits"], deps: ["fstat-ui", "fstat-water"],
+      role: "WaterGoalSettingsScreen ModalScreen: 250 ml stepper for the live water goal (0.25–10.00 L); HabitController saves through fstat_water.set_goal()."
+    },
+    "habit-controller": {
+      title: "fstat_habits_controller.py", layer: "Ledger · controller mixin", path: "src/cadence_ledger/fstat_habits_controller.py",
+      loc: "623 lines", tone: "orange", flows: ["ledger", "habits"],
+      deps: ["editor", "fstat-pages", "fstat-ui", "water-modal", "fstat-water", "fstat-habits"],
+      role: "HabitControllerMixin: habit/main add/rename/remove/toggle/reorder, goal-link guard, day navigation; also owns water adjust, water goal modal and past-day read-only notices.",
+      note: "Water actions share this mixin and page plumbing with habit actions; the shared editor mechanics handle edit and reorder state."
+    },
+    "daily-controller": {
+      title: "fstat_daily_controller.py", layer: "Ledger · controller mixin", path: "src/cadence_ledger/fstat_daily_controller.py",
+      loc: "396 lines", tone: "orange", flows: ["ledger", "habits"],
+      deps: ["editor", "fstat-pages", "fstat-daily", "fstat-ui"],
+      role: "DailyControllerMixin: daily task add/rename/remove/toggle/reorder, day navigation and read-only past guards; calls fstat_daily."
+    },
+    "monthly-controller": {
+      title: "fstat_monthly_controller.py", layer: "Ledger · controller mixin", path: "src/cadence_ledger/fstat_monthly_controller.py",
+      loc: "396 lines", tone: "orange", flows: ["ledger", "habits"],
+      deps: ["editor", "fstat-pages", "calendar-model", "fstat-habits", "fstat-ui"],
+      role: "MonthlyControllerMixin: monthly goal add/edit/remove/toggle/reorder and month browsing through any past month up to the current month; calls fstat_habits."
+    },
+    "fstat-habits": {
+      title: "fstat_habits.py", layer: "Ledger · domain", path: "src/cadence_ledger/fstat_habits.py",
+      loc: "933 lines", tone: "green", flows: ["ledger", "habits"], deps: ["fstat-store"],
+      role: "Habits domain: Habit/MainHabit/MonthlyTodo/HabitSnapshot, activity windows, all-done month/streak metrics, goal-link enforcement, monthly ! sorting, snapshots, validation and schema migrations.",
+      note: "All writes go through fstat_store.write_connection; legacy main_habit rows normalize on the first write."
+    },
+    "fstat-water": {
+      title: "fstat_water.py", layer: "Ledger · domain", path: "src/cadence_ledger/fstat_water.py",
+      loc: "231 lines", tone: "green", flows: ["ledger", "habits"], deps: ["fstat-store"],
+      role: "Water domain: WaterDay/WaterSnapshot, 250 ml step validation, 0.25–10.00 L goal bounds, per-day snapshots, today-only edits and monthly goal-met counts; lazily creates water_log and water_settings."
+    },
+    "fstat-daily": {
+      title: "fstat_daily.py", layer: "Ledger · domain", path: "src/cadence_ledger/fstat_daily.py",
+      loc: "218 lines", tone: "green", flows: ["ledger", "habits"], deps: ["fstat-store"],
+      role: "Daily domain: DailyTask/DailySnapshot, add/rename/remove/set_done/reorder, validation, and rollover that moves unfinished earlier tasks to today with carried flag."
+    }
+  };
+
+  const EDGES = [
+    { from: "sw-entry", to: "sw-app", fromSide: "bottom", toSide: "top", kind: "route", flows: ["cadence", "signals"], label: "execs" },
+    { from: "ledger-entry", to: "fstat-app", fromSide: "bottom", toSide: "top", kind: "route", flows: ["ledger"], label: "execs" },
+    { from: "runtime-signals", to: "panel-widget", fromSide: "top", toSide: "bottom", kind: "read", flows: ["signals"], label: "reads both sidecars" },
+    { from: "panel-widget", to: "sw-entry", fromSide: "left", toSide: "right", kind: "write", flows: ["signals", "cadence"], label: "click / wheel launches" },
+    { from: "sw-app", to: "sw-engine", fromSide: "bottom", toSide: "top", fromOffset: 0.232, toOffset: 0.50, kind: "route", flows: ["cadence"], label: "ticks / toggles" },
+    { from: "sw-app", to: "sw-render", fromSide: "bottom", toSide: "top", fromOffset: 0.737, toOffset: 0.50, kind: "route", flows: ["cadence"], label: "renders frame" },
+    { from: "sw-app", to: "fstat-history", fromSide: "bottom", toSide: "top", fromOffset: 0.50, toOffset: 0.50, kind: "write", flows: ["cadence"], label: "record_session / load_stats" },
+    { from: "sw-app", to: "runtime-signals", fromSide: "right", toSide: "left", fromOffset: 0.34, toOffset: 0.42, kind: "write", flows: ["cadence", "signals"], label: "writes sidecars + marker" },
+    { from: "sw-app", to: "fstat-config", fromSide: "right", toSide: "left", fromOffset: 0.68, toOffset: 0.36, kind: "write", flows: ["cadence"], label: "load / save settings" },
+    { from: "fstat-history", to: "history-db", fromSide: "right", toSide: "left", fromOffset: 0.50, toOffset: 0.62, kind: "write", flows: ["cadence"], label: "atomic session writes" },
+    { from: "runtime-signals", to: "fstat-data", fromSide: "right", toSide: "left", fromOffset: 0.72, toOffset: 0.24, kind: "signal", flows: ["signals", "ledger"], label: "live time chip" },
+    { from: "history-db", to: "fstat-data", fromSide: "right", toSide: "left", fromOffset: 0.52, toOffset: 0.52, kind: "read", flows: ["ledger"], label: "read-only snapshot" },
+    { from: "fstat-config", to: "fstat-data", fromSide: "right", toSide: "left", fromOffset: 0.52, toOffset: 0.80, kind: "read", flows: ["ledger"], label: "goal config + paths" },
+    { from: "fstat-config", to: "config-files", fromSide: "bottom", toSide: "top", fromOffset: 0.50, toOffset: 0.50, kind: "write", flows: ["ledger", "cadence"], label: "atomic TOML writes" },
+    { from: "fstat-app", to: "fstat-data", fromSide: "bottom", toSide: "top", fromOffset: 0.50, toOffset: 0.50, kind: "read", flows: ["ledger"], label: "loads AppState" },
+    { from: "fstat-app", to: "fstat-config", fromSide: "left", toSide: "right", fromOffset: 0.58, toOffset: 0.24, kind: "write", flows: ["ledger"], label: "save daily goal" },
+    { from: "fstat-habits", to: "fstat-store", fromSide: "left", toSide: "right", fromOffset: 0.50, toOffset: 0.26, kind: "write", flows: ["habits", "ledger"], label: "read / write snapshots" },
+    { from: "fstat-water", to: "fstat-store", fromSide: "left", toSide: "right", fromOffset: 0.50, toOffset: 0.50, kind: "write", flows: ["habits", "ledger"], label: "read / write water" },
+    { from: "fstat-daily", to: "fstat-store", fromSide: "left", toSide: "right", fromOffset: 0.50, toOffset: 0.74, kind: "write", flows: ["habits", "ledger"], label: "read / write tasks" },
+    { from: "fstat-store", to: "habits-db", fromSide: "bottom", toSide: "top", fromOffset: 0.50, toOffset: 0.50, kind: "write", flows: ["habits", "ledger"], label: "transactions + lazy DDL" }
+  ];
+
+  const state = { flow: "all", selected: null };
+
+  const mapShell = document.getElementById("map-shell");
+  const svg = document.getElementById("edge-layer");
+  const detailEl = document.getElementById("insp-detail");
+  const defaultEl = document.getElementById("insp-default");
+  const inspLayer = document.getElementById("insp-layer");
+  const inspTitle = document.getElementById("insp-title");
+  const inspPath = document.getElementById("insp-path");
+  const inspClear = document.getElementById("insp-clear");
+  const topClear = document.getElementById("top-clear");
+  const flowExplainer = document.getElementById("flow-explainer");
+
+  const nodeEls = new Map();
+  document.querySelectorAll("[data-node]").forEach((el) => {
+    nodeEls.set(el.dataset.node, el);
+  });
+
+  function nodeLabel(id) {
+    const m = MODULES[id];
+    return m ? m.title : id;
+  }
+
+  function create(tag, className, text) {
+    const el = document.createElement(tag);
+    if (className) el.className = className;
+    if (text !== undefined) el.textContent = text;
+    return el;
+  }
+
+  function buildDetail(id) {
+    const m = MODULES[id];
+    if (!m) return;
+    detailEl.replaceChildren();
+
+    const role = create("p", "inspector-role", m.role);
+    detailEl.appendChild(role);
+
+    const meta = create("dl", "insp-meta");
+    const addMeta = (k, v) => {
+      meta.appendChild(create("dt", "", k));
+      meta.appendChild(create("dd", "", v));
+    };
+    addMeta("layer", m.layer);
+    addMeta("path", m.path);
+    addMeta("size", m.loc);
+    addMeta("flows", m.flows.join(" · "));
+    detailEl.appendChild(meta);
+
+    const depsBlock = create("div", "insp-block");
+    depsBlock.appendChild(create("h3", "", "Depends on"));
+    const deps = create("div", "chip-list");
+    if (m.deps.length) {
+      m.deps.forEach((dep) => {
+        const btn = create("button", "mod-chip", nodeLabel(dep));
+        btn.type = "button";
+        btn.dataset.select = dep;
+        deps.appendChild(btn);
+      });
+    } else {
+      deps.appendChild(create("p", "empty-line", "No local module dependencies"));
+    }
+    depsBlock.appendChild(deps);
+    detailEl.appendChild(depsBlock);
+
+    const usedBy = Object.keys(MODULES).filter((other) =>
+      (MODULES[other].deps || []).includes(id)
+    );
+    const usedBlock = create("div", "insp-block");
+    usedBlock.appendChild(create("h3", "", "Used by"));
+    const used = create("div", "chip-list");
+    if (usedBy.length) {
+      usedBy.forEach((dep) => {
+        const btn = create("button", "mod-chip", nodeLabel(dep));
+        btn.type = "button";
+        btn.dataset.select = dep;
+        used.appendChild(btn);
+      });
+    } else {
+      used.appendChild(create("p", "empty-line", "Leaf / entry point"));
+    }
+    usedBlock.appendChild(used);
+    detailEl.appendChild(usedBlock);
+
+    if (m.note) {
+      const noteBlock = create("div", "insp-block");
+      noteBlock.appendChild(create("h3", "", "Architecture note"));
+      noteBlock.appendChild(create("p", "insp-note", m.note));
+      detailEl.appendChild(noteBlock);
+    }
+  }
+
+  function renderInspector() {
+    const id = state.selected;
+    const hasSelection = Boolean(id && MODULES[id]);
+    defaultEl.hidden = hasSelection;
+    detailEl.hidden = !hasSelection;
+    inspClear.hidden = !hasSelection;
+    topClear.hidden = !hasSelection;
+
+    if (hasSelection) {
+      const m = MODULES[id];
+      inspLayer.textContent = m.layer.toUpperCase();
+      inspTitle.textContent = m.title;
+      inspPath.textContent = m.path;
+      buildDetail(id);
+    } else {
+      inspLayer.textContent = "SYSTEM VIEW";
+      inspTitle.textContent = "How to read this map";
+      inspPath.textContent = "Three lanes · explicit lanes for process, state, and UI";
+    }
+
+    flowExplainer.textContent = FLOWS[state.flow];
+  }
+
+  function updateView() {
+    const flow = state.flow;
+    const selected = state.selected;
+
+    nodeEls.forEach((el, id) => {
+      const meta = MODULES[id];
+      const matchesFlow = flow === "all" || (meta && meta.flows.includes(flow));
+      const isSelected = id === selected;
+      el.classList.toggle("is-selected", isSelected);
+      el.classList.toggle("is-dimmed", !isSelected && !matchesFlow);
+      el.classList.toggle("is-flow-active", flow !== "all" && matchesFlow && !isSelected);
+    });
+
+    svg.querySelectorAll(".edge").forEach((path, index) => {
+      const edge = EDGES[index];
+      const matchesFlow = flow === "all" || edge.flows.includes(flow);
+      const incident = Boolean(selected && (edge.from === selected || edge.to === selected));
+      const hot = selected ? (incident && matchesFlow) : matchesFlow;
+      const dim = selected ? !hot : !matchesFlow;
+      path.classList.toggle("is-dimmed", dim);
+      path.classList.toggle("is-hot", hot && (selected !== null || flow !== "all"));
+    });
+  }
+
+  function pointOn(rect, mapRect, side, offset) {
+    const gap = 1;
+    const x = rect.left - mapRect.left;
+    const y = rect.top - mapRect.top;
+    const w = rect.width;
+    const h = rect.height;
+    const t = Math.max(0.05, Math.min(0.95, offset));
+    switch (side) {
+      case "left": return [x - gap, y + h * t];
+      case "right": return [x + w + gap, y + h * t];
+      case "top": return [x + w * t, y - gap];
+      default: return [x + w * t, y + h + gap];
+    }
+  }
+
+  function drawEdges() {
+    const mapRect = mapShell.getBoundingClientRect();
+    const width = mapShell.clientWidth;
+    const height = mapShell.clientHeight;
+    svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
+    svg.setAttribute("width", width);
+    svg.setAttribute("height", height);
+    svg.replaceChildren();
+
+    const defs = document.createElementNS("http://www.w3.org/2000/svg", "defs");
+    Object.entries(COLORS).forEach(([kind, color]) => {
+      const marker = document.createElementNS("http://www.w3.org/2000/svg", "marker");
+      marker.setAttribute("id", `arrow-${kind}`);
+      marker.setAttribute("viewBox", "0 0 10 10");
+      marker.setAttribute("refX", "8.4");
+      marker.setAttribute("refY", "5");
+      marker.setAttribute("markerWidth", "6.4");
+      marker.setAttribute("markerHeight", "6.4");
+      marker.setAttribute("orient", "auto-start-reverse");
+      const tri = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      tri.setAttribute("d", "M 0 0 L 10 5 L 0 10 z");
+      tri.setAttribute("fill", color);
+      marker.appendChild(tri);
+      defs.appendChild(marker);
+    });
+    svg.appendChild(defs);
+
+    const group = document.createElementNS("http://www.w3.org/2000/svg", "g");
+    EDGES.forEach((edge) => {
+      const fromEl = nodeEls.get(edge.from);
+      const toEl = nodeEls.get(edge.to);
+      if (!fromEl || !toEl) return;
+      const fromRect = fromEl.getBoundingClientRect();
+      const toRect = toEl.getBoundingClientRect();
+      const [x1, y1] = pointOn(fromRect, mapRect, edge.fromSide || "bottom", edge.fromOffset ?? 0.5);
+      const [x2, y2] = pointOn(toRect, mapRect, edge.toSide || "top", edge.toOffset ?? 0.5);
+
+      let d;
+      const horizontal = (edge.fromSide === "left" || edge.fromSide === "right");
+      const vertical = (edge.fromSide === "top" || edge.fromSide === "bottom");
+      if (horizontal) {
+        const dx = (x2 - x1) * 0.55;
+        d = `M ${x1} ${y1} C ${x1 + dx} ${y1}, ${x2 - dx} ${y2}, ${x2} ${y2}`;
+      } else if (vertical) {
+        const dy = (y2 - y1) * 0.52;
+        d = `M ${x1} ${y1} C ${x1} ${y1 + dy}, ${x2} ${y2 - dy}, ${x2} ${y2}`;
+      } else {
+        const mx = (x1 + x2) / 2;
+        d = `M ${x1} ${y1} C ${mx} ${y1}, ${mx} ${y2}, ${x2} ${y2}`;
+      }
+
+      const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      path.setAttribute("d", d);
+      path.setAttribute("class", `edge edge--${edge.kind}`);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", COLORS[edge.kind] || COLORS.route);
+      path.setAttribute("stroke-width", edge.kind === "route" ? "1.35" : "1.6");
+      path.setAttribute("stroke-linecap", "round");
+      path.setAttribute("marker-end", `url(#arrow-${edge.kind})`);
+      if (edge.kind === "signal") path.setAttribute("stroke-dasharray", "4 4");
+      const title = document.createElementNS("http://www.w3.org/2000/svg", "title");
+      title.textContent = `${nodeLabel(edge.from)} → ${nodeLabel(edge.to)}: ${edge.label}`;
+      path.appendChild(title);
+      group.appendChild(path);
+    });
+    svg.appendChild(group);
+  }
+
+  function selectNode(id) {
+    if (!MODULES[id]) return;
+    state.selected = state.selected === id ? null : id;
+    renderInspector();
+    updateView();
+  }
+
+  function clearSelection() {
+    state.selected = null;
+    renderInspector();
+    updateView();
+  }
+
+  function setFlow(flow) {
+    if (!FLOWS[flow]) return;
+    state.flow = flow;
+    mapShell.dataset.flow = flow;
+    document.querySelectorAll("[data-flow-btn]").forEach((btn) => {
+      btn.setAttribute("aria-pressed", String(btn.dataset.flowBtn === flow));
+    });
+    renderInspector();
+    updateView();
+  }
+
+  nodeEls.forEach((el, id) => {
+    el.addEventListener("click", (event) => {
+      event.preventDefault();
+      selectNode(id);
+    });
+  });
+
+  document.querySelectorAll("[data-flow-btn]").forEach((btn) => {
+    btn.addEventListener("click", () => setFlow(btn.dataset.flowBtn));
+  });
+
+  document.querySelectorAll("[data-jump]").forEach((btn) => {
+    btn.addEventListener("click", () => {
+      state.selected = btn.dataset.jump;
+      renderInspector();
+      updateView();
+      nodeEls.get(btn.dataset.jump)?.scrollIntoView({ block: "center", behavior: "smooth" });
+    });
+  });
+
+  detailEl.addEventListener("click", (event) => {
+    const chip = event.target.closest("[data-select]");
+    if (!chip) return;
+    state.selected = chip.dataset.select;
+    renderInspector();
+    updateView();
+  });
+
+  inspClear.addEventListener("click", clearSelection);
+  topClear.addEventListener("click", clearSelection);
+
+  document.addEventListener("keydown", (event) => {
+    if (event.key === "Escape" && state.selected) {
+      clearSelection();
+    }
+  });
+
+  const ro = new ResizeObserver(() => {
+    requestAnimationFrame(() => {
+      drawEdges();
+      updateView();
+    });
+  });
+
+  const start = () => {
+    drawEdges();
+    renderInspector();
+    updateView();
+    ro.observe(mapShell);
+    window.addEventListener("resize", () => {
+      requestAnimationFrame(() => {
+        drawEdges();
+        updateView();
+      });
+    });
+    if (document.fonts && document.fonts.ready) {
+      document.fonts.ready.then(() => {
+        drawEdges();
+        updateView();
+      });
+    }
+  };
+
+  if (document.readyState === "loading") {
+    document.addEventListener("DOMContentLoaded", start);
+  } else {
+    start();
+  }
+})();
+</script>
+</body>
+</html>

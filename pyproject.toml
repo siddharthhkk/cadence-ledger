@@ -1,0 +1,26 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "cadence-ledger"
+version = "0.2.0"
+description = "A calm local-first terminal focus ledger with a stopwatch, Pomodoro timer, habits, water, daily tasks, and monthly goals."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "textual>=8,<9",
+    "rich>=15",
+]
+
+[project.scripts]
+cadence = "cadence_ledger.sw_app:main"
+ledger = "cadence_ledger.fstat_app:main"
+
+[project.urls]
+Homepage = "https://github.com/siddharthhkk/cadence-ledger"
+Repository = "https://github.com/siddharthhkk/cadence-ledger"
+Issues = "https://github.com/siddharthhkk/cadence-ledger/issues"
+
+[tool.setuptools.packages.find]
+where = ["src"]
